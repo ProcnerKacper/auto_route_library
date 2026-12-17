@@ -22,6 +22,7 @@ class AutoTabView extends StatefulWidget {
     required this.router,
     this.scrollDirection = Axis.horizontal,
     this.dragStartBehavior = DragStartBehavior.start,
+    this.allowImplicitScrolling = false,
   });
 
   /// The scroll direction of the [PageView]
@@ -49,6 +50,11 @@ class AutoTabView extends StatefulWidget {
 
   /// {@macro flutter.widgets.scrollable.dragStartBehavior}
   final DragStartBehavior dragStartBehavior;
+
+  /// Whether accessibility actions may implicitly scroll this tab view.
+  ///
+  /// Defaults to false, matching [PageView.allowImplicitScrolling].
+  final bool allowImplicitScrolling;
 
   @override
   State<AutoTabView> createState() => AutoTabViewState();
@@ -93,7 +99,9 @@ class AutoTabViewState extends State<AutoTabView> {
   void didUpdateWidget(AutoTabView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
-      oldWidget.controller.animation?.removeListener(_handleTabControllerAnimationTick);
+      oldWidget.controller.animation?.removeListener(
+        _handleTabControllerAnimationTick,
+      );
       _controller.animation?.addListener(_handleTabControllerAnimationTick);
       _updateChildren();
 
@@ -175,7 +183,11 @@ class AutoTabViewState extends State<AutoTabView> {
     _warpUnderwayCount -= 1;
   }
 
-  Future<void> _animateToPage(int page, {required Duration duration, required Curve curve}) async {
+  Future<void> _animateToPage(
+    int page, {
+    required Duration duration,
+    required Curve curve,
+  }) async {
     _warpUnderwayCount += 1;
     await _pageController.animateToPage(page, duration: duration, curve: curve);
     _warpUnderwayCount -= 1;
@@ -185,7 +197,11 @@ class AutoTabViewState extends State<AutoTabView> {
     if (duration == Duration.zero) {
       _jumpToPage(_currentIndex!);
     } else {
-      await _animateToPage(_currentIndex!, duration: duration, curve: Curves.ease);
+      await _animateToPage(
+        _currentIndex!,
+        duration: duration,
+        curve: Curves.ease,
+      );
     }
 
     return Future<void>.value();
@@ -216,7 +232,11 @@ class AutoTabViewState extends State<AutoTabView> {
     if (duration == Duration.zero) {
       _jumpToPage(_currentIndex!);
     } else {
-      await _animateToPage(_currentIndex!, duration: duration, curve: Curves.ease);
+      await _animateToPage(
+        _currentIndex!,
+        duration: duration,
+        curve: Curves.ease,
+      );
     }
   }
 
@@ -236,7 +256,10 @@ class AutoTabViewState extends State<AutoTabView> {
       }
       final currentPage = _pageController.page!.round();
       _controller.index = currentPage;
-      _controller.offset = (_pageController.page! - _controller.index).clamp(-1.0, 1.0);
+      _controller.offset = (_pageController.page! - _controller.index).clamp(
+        -1.0,
+        1.0,
+      );
       final deltaDx = notification.dragDetails?.delta.dx;
       if (deltaDx != null) {
         if (deltaDx > 0 && currentPage > 0) {
@@ -249,7 +272,10 @@ class AutoTabViewState extends State<AutoTabView> {
       _controller.index = _pageController.page!.round();
       _currentIndex = _controller.index;
       if (!_controller.indexIsChanging) {
-        _controller.offset = (_pageController.page! - _controller.index).clamp(-1.0, 1.0);
+        _controller.offset = (_pageController.page! - _controller.index).clamp(
+          -1.0,
+          1.0,
+        );
       }
     }
     _scrollUnderwayCount -= 1;
@@ -262,10 +288,11 @@ class AutoTabViewState extends State<AutoTabView> {
     return NotificationListener<ScrollNotification>(
       onNotification: _handleScrollNotification,
       child: EagerPageView(
-        cacheExtent: _children.length,
+        cacheExtent: widget.allowImplicitScrolling ? 1 : 0,
         scrollDirection: widget.scrollDirection,
         dragStartBehavior: widget.dragStartBehavior,
         controller: _pageController,
+        allowImplicitScrolling: widget.allowImplicitScrolling,
         physics: widget.physics == null
             ? const PageScrollPhysics().applyTo(const ClampingScrollPhysics())
             : const PageScrollPhysics().applyTo(widget.physics),
@@ -277,7 +304,9 @@ class AutoTabViewState extends State<AutoTabView> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<TabController>('controller', _controller));
+    properties.add(
+      DiagnosticsProperty<TabController>('controller', _controller),
+    );
     properties.add(DiagnosticsProperty<TabsRouter>('router', _router));
     properties.add(IntProperty('activeIndex', _router.activeIndex));
     properties.add(IntProperty('previousIndex', _router.previousIndex));

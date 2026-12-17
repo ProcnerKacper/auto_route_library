@@ -17,6 +17,7 @@ class AutoPageView extends StatefulWidget {
     required this.router,
     this.dragStartBehavior = DragStartBehavior.start,
     this.scrollDirection = Axis.horizontal,
+    this.allowImplicitScrolling = false,
   });
 
   /// Whether to use [PageController.animateToPage] or [PageController.jumpToPage]
@@ -50,6 +51,11 @@ class AutoPageView extends StatefulWidget {
 
   /// {@macro flutter.widgets.scrollable.dragStartBehavior}
   final DragStartBehavior dragStartBehavior;
+
+  /// Whether accessibility actions may implicitly scroll this PageView.
+  ///
+  /// Defaults to false, matching [PageView.allowImplicitScrolling].
+  final bool allowImplicitScrolling;
 
   @override
   State<AutoPageView> createState() => AutoPageViewState();
@@ -132,7 +138,11 @@ class AutoPageViewState extends State<AutoPageView> {
 
   Future<void> _animateToPage(int page) async {
     _warpUnderwayCount += 1;
-    await _controller.animateToPage(page, duration: widget.duration, curve: Curves.ease);
+    await _controller.animateToPage(
+      page,
+      duration: widget.duration,
+      curve: Curves.ease,
+    );
     _warpUnderwayCount -= 1;
   }
 
@@ -215,8 +225,9 @@ class AutoPageViewState extends State<AutoPageView> {
       child: EagerPageView(
         scrollDirection: widget.scrollDirection,
         dragStartBehavior: widget.dragStartBehavior,
-        cacheExtent: _children.length,
+        cacheExtent: widget.allowImplicitScrolling ? 1 : 0,
         controller: _controller,
+        allowImplicitScrolling: widget.allowImplicitScrolling,
         physics: widget.physics == null
             ? const PageScrollPhysics().applyTo(const ClampingScrollPhysics())
             : const PageScrollPhysics().applyTo(widget.physics),
@@ -229,7 +240,9 @@ class AutoPageViewState extends State<AutoPageView> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(DiagnosticsProperty<PageController>('controller', _controller));
+    properties.add(
+      DiagnosticsProperty<PageController>('controller', _controller),
+    );
     properties.add(DiagnosticsProperty<TabsRouter>('router', _router));
     properties.add(IntProperty('activeIndex', _router.activeIndex));
     properties.add(IntProperty('previousIndex', _router.previousIndex));

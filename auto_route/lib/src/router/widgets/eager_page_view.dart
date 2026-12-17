@@ -35,7 +35,6 @@ import 'package:flutter/rendering.dart';
 /// This is a copy of the [PageView] widget from Flutter, with the following
 /// changes:
 /// - it allows for custom cacheExtent to be set
-/// - it does not allow for setting allowImplicitScrolling because it is always
 /// - it requires a [PageController] to be passed in
 
 class _ForceImplicitScrollPhysics extends ScrollPhysics {
@@ -120,6 +119,7 @@ class EagerPageView extends StatefulWidget {
     required this.cacheExtent,
     this.pageSnapping = true,
     this.onPageChanged,
+    this.allowImplicitScrolling = false,
     List<Widget> children = const <Widget>[],
     this.dragStartBehavior = DragStartBehavior.start,
     this.restorationId,
@@ -178,6 +178,11 @@ class EagerPageView extends StatefulWidget {
   /// the page will snap to the beginning of the viewport; otherwise, the page
   /// will snap to the center of the viewport.
   final bool pageSnapping;
+
+  /// Whether accessibility actions may implicitly scroll this scrollable.
+  ///
+  /// Defaults to false, matching [PageView].
+  final bool allowImplicitScrolling;
 
   /// Called whenever the page in the center of the viewport changes.
   final ValueChanged<int>? onPageChanged;
@@ -241,7 +246,9 @@ class _EagerPageViewState extends State<EagerPageView> {
       case Axis.horizontal:
         assert(debugCheckHasDirectionality(context));
         final TextDirection textDirection = Directionality.of(context);
-        final AxisDirection axisDirection = textDirectionToAxisDirection(textDirection);
+        final AxisDirection axisDirection = textDirectionToAxisDirection(
+          textDirection,
+        );
         return widget.reverse ? flipAxisDirection(axisDirection) : axisDirection;
       case Axis.vertical:
         return widget.reverse ? AxisDirection.up : AxisDirection.down;
@@ -251,11 +258,13 @@ class _EagerPageViewState extends State<EagerPageView> {
   @override
   Widget build(BuildContext context) {
     final AxisDirection axisDirection = _getDirection(context);
-    final ScrollPhysics physics = const _ForceImplicitScrollPhysics(
-      allowImplicitScrolling: false,
+    final ScrollPhysics physics = _ForceImplicitScrollPhysics(
+      allowImplicitScrolling: widget.allowImplicitScrolling,
     ).applyTo(
       widget.pageSnapping
-          ? _kPagePhysics.applyTo(widget.physics ?? widget.scrollBehavior?.getScrollPhysics(context))
+          ? _kPagePhysics.applyTo(
+              widget.physics ?? widget.scrollBehavior?.getScrollPhysics(context),
+            )
           : widget.physics ?? widget.scrollBehavior?.getScrollPhysics(context),
     );
 
@@ -280,7 +289,9 @@ class _EagerPageViewState extends State<EagerPageView> {
         scrollBehavior: widget.scrollBehavior ?? ScrollConfiguration.of(context).copyWith(scrollbars: false),
         viewportBuilder: (BuildContext context, ViewportOffset position) {
           return Viewport(
-            scrollCacheExtent: ScrollCacheExtent.viewport(widget.cacheExtent.toDouble()),
+            scrollCacheExtent: ScrollCacheExtent.viewport(
+              widget.cacheExtent.toDouble(),
+            ),
             axisDirection: axisDirection,
             offset: position,
             clipBehavior: widget.clipBehavior,
@@ -300,11 +311,39 @@ class _EagerPageViewState extends State<EagerPageView> {
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder description) {
     super.debugFillProperties(description);
-    description.add(EnumProperty<Axis>('scrollDirection', widget.scrollDirection));
-    description.add(FlagProperty('reverse', value: widget.reverse, ifTrue: 'reversed'));
-    description.add(DiagnosticsProperty<PageController>('controller', widget.controller, showName: false));
-    description.add(DiagnosticsProperty<ScrollPhysics>('physics', widget.physics, showName: false));
-    description.add(FlagProperty('pageSnapping', value: widget.pageSnapping, ifFalse: 'snapping disabled'));
-    description.add(DiagnosticsProperty<int>('cacheExtent', widget.cacheExtent, showName: false));
+    description.add(
+      EnumProperty<Axis>('scrollDirection', widget.scrollDirection),
+    );
+    description.add(
+      FlagProperty('reverse', value: widget.reverse, ifTrue: 'reversed'),
+    );
+    description.add(
+      DiagnosticsProperty<PageController>(
+        'controller',
+        widget.controller,
+        showName: false,
+      ),
+    );
+    description.add(
+      DiagnosticsProperty<ScrollPhysics>(
+        'physics',
+        widget.physics,
+        showName: false,
+      ),
+    );
+    description.add(
+      FlagProperty(
+        'pageSnapping',
+        value: widget.pageSnapping,
+        ifFalse: 'snapping disabled',
+      ),
+    );
+    description.add(
+      DiagnosticsProperty<int>(
+        'cacheExtent',
+        widget.cacheExtent,
+        showName: false,
+      ),
+    );
   }
 }

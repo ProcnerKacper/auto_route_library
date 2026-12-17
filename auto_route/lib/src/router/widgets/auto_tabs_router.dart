@@ -108,6 +108,7 @@ abstract class AutoTabsRouter extends StatefulWidget {
     NavigatorObserversBuilder navigatorObservers,
     ScrollPhysics? physics,
     DragStartBehavior dragStartBehavior,
+    bool allowImplicitScrolling,
   }) = _AutoTabsRouterPageView;
 
   /// Builds an [AutoTabsRouter] to uses
@@ -125,6 +126,7 @@ abstract class AutoTabsRouter extends StatefulWidget {
     NavigatorObserversBuilder navigatorObservers,
     ScrollPhysics? physics,
     DragStartBehavior dragStartBehavior,
+    bool allowImplicitScrolling,
   }) = _AutoTabsRouterTabBar;
 
   /// Builds an [AutoTabsRouter] with a custom builder
@@ -152,9 +154,10 @@ abstract class AutoTabsRouter extends StatefulWidget {
     assert(() {
       if (scope == null) {
         throw FlutterError(
-            'AutoTabsRouter operation requested with a context that does not include an AutoTabsRouter.\n'
-            'The context used to retrieve the AutoTabsRouter must be that of a widget that '
-            'is a descendant of an AutoTabsRouter widget.');
+          'AutoTabsRouter operation requested with a context that does not include an AutoTabsRouter.\n'
+          'The context used to retrieve the AutoTabsRouter must be that of a widget that '
+          'is a descendant of an AutoTabsRouter widget.',
+        );
       }
       return true;
     }());
@@ -225,8 +228,18 @@ abstract class AutoTabsRouterState<T extends AutoTabsRouter> extends State<T> {
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
     properties.add(DiagnosticsProperty<TabsRouter>('controller', _controller));
-    properties.add(DiagnosticsProperty<RoutingController>('parentController', _parentController));
-    properties.add(DiagnosticsProperty<List<NavigatorObserver>>('navigatorObservers', _navigatorObservers));
+    properties.add(
+      DiagnosticsProperty<RoutingController>(
+        'parentController',
+        _parentController,
+      ),
+    );
+    properties.add(
+      DiagnosticsProperty<List<NavigatorObserver>>(
+        'navigatorObservers',
+        _navigatorObservers,
+      ),
+    );
   }
 }
 
@@ -238,7 +251,11 @@ class _AutoTabsRouterIndexedStack extends AutoTabsRouter {
   final Curve curve;
   final bool lazyLoad;
 
-  static Widget _defaultTransitionBuilder(BuildContext _, Widget child, Animation<double> animation) {
+  static Widget _defaultTransitionBuilder(
+    BuildContext _,
+    Widget child,
+    Animation<double> animation,
+  ) {
     return FadeTransition(opacity: animation, child: child);
   }
 
@@ -275,10 +292,7 @@ class _AutoTabsRouterIndexedStackState extends AutoTabsRouterState<_AutoTabsRout
       duration: widget.duration,
     );
     _animation = Tween(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: widget.curve,
-      ),
+      CurvedAnimation(parent: _animationController, curve: widget.curve),
     );
     _tabsHash = const ListEquality().hash(widget.routes);
   }
@@ -345,10 +359,7 @@ class _AutoTabsRouterIndexedStackState extends AutoTabsRouterState<_AutoTabsRout
             animation: _animation,
             navigatorObservers: _navigatorObservers,
             itemBuilder: (BuildContext context, int index) {
-              return KeepAliveTab(
-                key: ValueKey(index),
-                page: stack[index],
-              );
+              return KeepAliveTab(key: ValueKey(index), page: stack[index]);
             },
             stack: stack,
           );
@@ -361,22 +372,20 @@ class _AutoTabsRouterIndexedStackState extends AutoTabsRouterState<_AutoTabsRout
       child: TabsRouterScope(
         controller: _controller!,
         stateHash: stateHash,
-        child: Builder(builder: (context) {
-          return builder(
-            context,
-            AnimatedBuilder(
-              animation: _animation,
-              child: builderChild,
-              builder: (context, child) {
-                return widget.transitionBuilder(
-                  context,
-                  child!,
-                  _animation,
-                );
-              },
-            ),
-          );
-        }),
+        child: Builder(
+          builder: (context) {
+            return builder(
+              context,
+              AnimatedBuilder(
+                animation: _animation,
+                child: builderChild,
+                builder: (context, child) {
+                  return widget.transitionBuilder(context, child!, _animation);
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -468,26 +477,20 @@ class _IndexedStackBuilderState extends State<_IndexedStackBuilder> with _RouteA
         key: ValueKey(widget.tabsHash),
         index: widget.activeIndex,
         sizing: StackFit.expand,
-        children: List.generate(
-          widget.stack.length,
-          (index) {
-            if (!widget.stack[index].maintainState && index != widget.activeIndex) {
-              _initializedPagesTracker[index] = false;
-            }
-            final isInitialized = _initializedPagesTracker[index] == true;
-            final child = isInitialized ? widget.itemBuilder(context, index) : _dummyWidget;
-            final isInactive = index != widget.activeIndex;
+        children: List.generate(widget.stack.length, (index) {
+          if (!widget.stack[index].maintainState && index != widget.activeIndex) {
+            _initializedPagesTracker[index] = false;
+          }
+          final isInitialized = _initializedPagesTracker[index] == true;
+          final child = isInitialized ? widget.itemBuilder(context, index) : _dummyWidget;
+          final isInactive = index != widget.activeIndex;
 
-            // Always wrap with ExcludeSemantics and ExcludeFocus but control with excluding property
-            return ExcludeSemantics(
-              excluding: isInactive,
-              child: ExcludeFocus(
-                excluding: isInactive,
-                child: child,
-              ),
-            );
-          },
-        ),
+          // Always wrap with ExcludeSemantics and ExcludeFocus but control with excluding property
+          return ExcludeSemantics(
+            excluding: isInactive,
+            child: ExcludeFocus(excluding: isInactive, child: child),
+          );
+        }),
       ),
     );
   }
@@ -501,6 +504,7 @@ class _AutoTabsRouterPageView extends AutoTabsRouter {
   final Axis scrollDirection;
   final ScrollPhysics? physics;
   final DragStartBehavior dragStartBehavior;
+  final bool allowImplicitScrolling;
 
   const _AutoTabsRouterPageView({
     super.key,
@@ -513,6 +517,7 @@ class _AutoTabsRouterPageView extends AutoTabsRouter {
     this.curve = Curves.easeInOut,
     this.physics,
     this.dragStartBehavior = DragStartBehavior.start,
+    this.allowImplicitScrolling = false,
     super.inheritNavigatorObservers,
     super.navigatorObservers,
   })  : _pageViewModeBuilder = builder,
@@ -536,9 +541,7 @@ class _AutoTabsRouterPageViewState extends AutoTabsRouterState<_AutoTabsRouterPa
   }
 
   void _updatePageController() {
-    _pageController = PageController(
-      initialPage: _controller!.activeIndex,
-    );
+    _pageController = PageController(initialPage: _controller!.activeIndex);
   }
 
   @override
@@ -585,28 +588,34 @@ class _AutoTabsRouterPageViewState extends AutoTabsRouterState<_AutoTabsRouterPa
         controller: _controller!,
         stateHash: stateHash,
         child: Builder(
-            key: ValueKey(_tabsHash),
-            builder: (context) {
-              return builder(
-                context,
-                AutoPageView(
-                  key: _pageViewKey,
-                  animatePageTransition: widget.animatePageTransition,
-                  duration: widget.duration,
-                  scrollDirection: widget.scrollDirection,
-                  physics: widget.physics,
-                  dragStartBehavior: widget.dragStartBehavior,
-                  controller: _pageController,
-                  router: _controller!,
-                ),
-                _pageController,
-              );
-            }),
+          key: ValueKey(_tabsHash),
+          builder: (context) {
+            return builder(
+              context,
+              AutoPageView(
+                key: _pageViewKey,
+                animatePageTransition: widget.animatePageTransition,
+                duration: widget.duration,
+                scrollDirection: widget.scrollDirection,
+                physics: widget.physics,
+                dragStartBehavior: widget.dragStartBehavior,
+                allowImplicitScrolling: widget.allowImplicitScrolling,
+                controller: _pageController,
+                router: _controller!,
+              ),
+              _pageController,
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _defaultPageViewBuilder(BuildContext _, Widget child, PageController __) {
+  Widget _defaultPageViewBuilder(
+    BuildContext _,
+    Widget child,
+    PageController __,
+  ) {
     return child;
   }
 
@@ -625,6 +634,7 @@ class _AutoTabsRouterTabBar extends AutoTabsRouter {
   final ScrollPhysics? physics;
   final DragStartBehavior dragStartBehavior;
   final Axis scrollDirection;
+  final bool allowImplicitScrolling;
 
   const _AutoTabsRouterTabBar({
     super.key,
@@ -639,6 +649,7 @@ class _AutoTabsRouterTabBar extends AutoTabsRouter {
     super.navigatorObservers,
     this.physics,
     this.dragStartBehavior = DragStartBehavior.start,
+    this.allowImplicitScrolling = false,
   })  : duration = duration ?? (animatePageTransition ? null : Duration.zero),
         super._();
 
@@ -733,26 +744,32 @@ class _AutoTabsRouterTabBarState extends AutoTabsRouterState<_AutoTabsRouterTabB
         controller: _controller!,
         stateHash: stateHash,
         child: Builder(
-            key: ValueKey(_tabsHash),
-            builder: (context) {
-              return builder(
-                context,
-                AutoTabView(
-                  key: _tabViewKey,
-                  scrollDirection: widget.scrollDirection,
-                  physics: widget.physics,
-                  dragStartBehavior: widget.dragStartBehavior,
-                  controller: _tabController,
-                  router: _controller!,
-                ),
-                _tabController,
-              );
-            }),
+          key: ValueKey(_tabsHash),
+          builder: (context) {
+            return builder(
+              context,
+              AutoTabView(
+                key: _tabViewKey,
+                scrollDirection: widget.scrollDirection,
+                physics: widget.physics,
+                dragStartBehavior: widget.dragStartBehavior,
+                allowImplicitScrolling: widget.allowImplicitScrolling,
+                controller: _tabController,
+                router: _controller!,
+              ),
+              _tabController,
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _defaultPageViewBuilder(BuildContext _, Widget child, TabController __) {
+  Widget _defaultPageViewBuilder(
+    BuildContext _,
+    Widget child,
+    TabController __,
+  ) {
     return child;
   }
 
@@ -794,7 +811,10 @@ class _AutoTabsRouterBuilderState extends AutoTabsRouterState<_AutoTabsRouterBui
     _didInitTabRoute(_controller!.activeIndex);
     _controller!.addListener(() {
       if (_controller!.activeIndex != _controller!.previousIndex) {
-        _didChangeTabRoute(_controller!.activeIndex, _controller!.previousIndex ?? 0);
+        _didChangeTabRoute(
+          _controller!.activeIndex,
+          _controller!.previousIndex ?? 0,
+        );
         widget.onNavigate?.call(_controller!);
       }
       if (mounted) {
@@ -830,19 +850,18 @@ class _AutoTabsRouterBuilderState extends AutoTabsRouterState<_AutoTabsRouterBui
       child: TabsRouterScope(
         controller: _controller!,
         stateHash: stateHash,
-        child: Builder(builder: (context) {
-          return builder(
-            context,
-            List.generate(
-              stack.length,
-              (index) => KeepAliveTab(
-                key: ValueKey(index),
-                page: stack[index],
+        child: Builder(
+          builder: (context) {
+            return builder(
+              context,
+              List.generate(
+                stack.length,
+                (index) => KeepAliveTab(key: ValueKey(index), page: stack[index]),
               ),
-            ),
-            _controller!,
-          );
-        }),
+              _controller!,
+            );
+          },
+        ),
       ),
     );
   }
@@ -863,7 +882,10 @@ mixin _RouteAwareTabsMixin<T extends StatefulWidget> on State<T> {
     observers.whereType<AutoRouterObserver>().forEach((observer) {
       TabPageRoute? previousRoute;
       if (previous != -1) {
-        previousRoute = TabPageRoute(routeInfo: routes[previous], index: previous);
+        previousRoute = TabPageRoute(
+          routeInfo: routes[previous],
+          index: previous,
+        );
       }
       observer.didInitTabRoute(
         TabPageRoute(routeInfo: routes[index], index: index),

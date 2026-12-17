@@ -140,11 +140,13 @@ class Tab3Nested2Page extends TestPage {
 class TabsHostPage extends StatelessWidget {
   final String tabsType;
   final bool useDefaultRoutes;
+  final bool allowImplicitScrolling;
 
   const TabsHostPage({
     super.key,
     @queryParam this.tabsType = 'IndexedStack',
     @queryParam this.useDefaultRoutes = false,
+    @queryParam this.allowImplicitScrolling = false,
   });
 
   @override
@@ -164,15 +166,23 @@ class TabsHostPage extends StatelessWidget {
     }
 
     if (tabsType == 'PageView') {
-      return AutoTabsRouter.pageView(
-        routes: routes,
-      );
+      if (allowImplicitScrolling) {
+        return AutoTabsRouter.pageView(
+          routes: routes,
+          allowImplicitScrolling: true,
+        );
+      }
+      return AutoTabsRouter.pageView(routes: routes);
     }
 
     if (tabsType == 'TabBar') {
-      return AutoTabsRouter.tabBar(
-        routes: routes,
-      );
+      if (allowImplicitScrolling) {
+        return AutoTabsRouter.tabBar(
+          routes: routes,
+          allowImplicitScrolling: true,
+        );
+      }
+      return AutoTabsRouter.tabBar(routes: routes);
     }
 
     throw 'unsupported tabs type';
